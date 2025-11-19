@@ -58,8 +58,3 @@ Follow these steps to set up the project locally.
 * [cite_start]MongoDB installed locally or a MongoDB Atlas account[cite: 94].
 * [cite_start]API Key from [NewsAPI.org](https://newsapi.org/)[cite: 96].
 
-
-
-## 👥 Contact
-* **Author:** [Your Name]
-* **Project Link:** [Link to repo]
