@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import Header from '@/components/header'
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react'
 
 export default function LoginPage() {
@@ -60,20 +59,16 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-
-      <main className="flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md">
-          {/* Card */}
-          <div className="bg-card rounded-lg border border-border p-8 md:p-12">
+    <main className="account">
+        <div className="account-panel enter">
+          <div className="account-form">
             {/* Header */}
             <div className="mb-8">
               <h1 className="text-2xl md:text-3xl font-bold text-foreground mb-2">
-                Welcome Back
+                Welcome back
               </h1>
               <p className="text-muted-foreground">
-                Sign in to access your bookmarks and personalized feed
+                Sign in to your NewsSphere demo account.
               </p>
             </div>
 
@@ -116,6 +111,7 @@ export default function LoginPage() {
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3 top-3 text-muted-foreground hover:text-foreground transition-colors"
                   >
@@ -131,7 +127,7 @@ export default function LoginPage() {
               {/* Error Message */}
               {error && (
                 <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-3">
-                  <p className="text-sm text-destructive">{error}</p>
+                  <p role="alert" className="text-sm text-destructive">{error}</p>
                 </div>
               )}
 
@@ -158,7 +154,7 @@ export default function LoginPage() {
 
             {/* Demo Credentials */}
             <div className="bg-secondary rounded-lg p-4 mt-6 border border-border">
-              <p className="text-xs font-medium text-muted-foreground mb-2">Demo Credentials:</p>
+              <p className="text-xs font-medium text-muted-foreground mb-2">Demo credentials</p>
               <div className="space-y-1 text-xs text-muted-foreground font-mono">
                 <p>Email: demo@example.com</p>
                 <p>Password: password123</p>
@@ -166,7 +162,6 @@ export default function LoginPage() {
             </div>
           </div>
         </div>
-      </main>
-    </div>
+    </main>
   )
 }

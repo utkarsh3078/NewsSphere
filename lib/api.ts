@@ -1,181 +1,90 @@
-interface Article {
-  id: string;
-  title: string;
-  description: string;
-  image: string;
-  source: string;
-  category: string;
-  date: string;
-  url: string;
-  author?: string;
+import { getBookmarks, type BookmarkedArticle } from "./bookmarks"
+
+export type Article = Omit<BookmarkedArticle, "bookmarkedAt">
+
+interface NewsItem {
+  title: string
+  description?: string
+  content?: string
+  urlToImage?: string
+  source?: { name?: string }
+  publishedAt?: string
+  url: string
+  author?: string
 }
 
-const NEWS_API_BASE = "https://newsapi.org/v2";
-
-const categoryMap: Record<string, string> = {
-  technology: "technology",
-  business: "business",
-  health: "health",
-  science: "science",
-  entertainment: "entertainment",
-  sports: "sports",
-  all: "general",
-};
-
-function transformArticle(article: any, index: number): Article {
-  return {
-    id: `${Date.now()}-${index}`,
-    title: article.title || "Untitled",
-    description:
-      article.description || article.content || "No description available",
-    image: article.urlToImage || "/news-collage.png",
-    source: article.source?.name || "Unknown Source",
-    category: "general",
-    date: article.publishedAt || new Date().toISOString(),
-    url: article.url || "#",
-    author: article.author || undefined,
-  };
+const topicImages: Record<string, string[]> = {
+  technology: ["/edition/chip.jpg", "/ai-technology-breakthrough.jpg"],
+  business: ["/stock-market-finance.jpg", "/edition/city.jpg"],
+  sports: ["/edition/track.jpg", "/sports-championship-victory.jpg"],
+  science: ["/edition/space.jpg", "/edition/earth.jpg"],
+  health: ["/edition/run.jpg", "/health-sleep-wellness.jpg"],
+  entertainment: ["/edition/concert.jpg", "/movie-cinema-entertainment.jpg"],
 }
 
-export async function fetchArticles(
-  category: string,
-  page: number = 1
-): Promise<Article[]> {
-  try {
-    const newsCategory = categoryMap[category] || "general";
-    const pageSize = 6;
+export function fallbackImage(category: string, title: string) {
+  const images = topicImages[category] || ["/edition/city.jpg", "/edition/earth.jpg"]
+  return images[title.length % images.length]
+}
 
-    const response = await fetch(
-      `/api/news?action=top-headlines&category=${newsCategory}&pageSize=${pageSize}&page=${page}`
-    );
+async function requestNews(params: Record<string, string>, category: string, signal: AbortSignal) {
+  const response = await fetch("/api/news?" + new URLSearchParams(params), {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+  })
+  if (!response.ok) throw new Error("News unavailable")
+  const data: { articles: NewsItem[], totalResults: number } = await response.json()
+  if (!Array.isArray(data.articles)) throw new Error("News unavailable")
 
-    if (!response.ok) {
-      console.error(
-        "[v0] Backend error:",
-        response.status,
-        response.statusText
-      );
-      return [];
-    }
-
-    const data = await response.json();
-
-    if (data.error) {
-      console.error("[v0] NewsAPI error:", data.error);
-      return [];
-    }
-
-    return data.articles.map((article: any, index: number) =>
-      transformArticle(article, index)
-    );
-  } catch (error) {
-    console.error("[v0] Error fetching articles:", error);
-    return [];
+  const stories = new Map<string, Article>()
+  for (const item of data.articles) {
+    if (!item.title || item.title === "[Removed]" || !/^https?:\/\//i.test(item.url)) continue
+    // Top Headlines appends a publisher suffix, which can differ from the source name.
+    const separator = item.title.lastIndexOf(" - ")
+    const hasSuffix = params.action === "top-headlines" && separator > 0
+    const source = hasSuffix ? item.title.slice(separator + 3) : item.source?.name || "News"
+    stories.set(item.url, {
+      id: item.url,
+      title: hasSuffix ? item.title.slice(0, separator) : item.title,
+      description: item.description || item.content || "",
+      image: item.urlToImage || "",
+      source, category, date: item.publishedAt || "", url: item.url, author: item.author || undefined,
+    })
   }
+  return { articles: [...stories.values()], total: data.totalResults, count: data.articles.length }
 }
 
-export async function fetchArticleDetail(id: string): Promise<Article | null> {
-  // Decode base64-encoded JSON id into an Article, handling Unicode safely.
-  function base64DecodeUnicode(b64: string) {
-    if (typeof window === "undefined") {
-      return Buffer.from(b64, "base64").toString("utf8");
-    }
-    const binary = atob(b64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    const decoder = new TextDecoder();
-    return decoder.decode(bytes);
-  }
-
-  try {
-    const decoded = decodeURIComponent(id);
-    const jsonString = base64DecodeUnicode(decoded);
-    const parsed = JSON.parse(jsonString);
-
-    if (parsed && parsed.title && parsed.url) {
-      return {
-        id: parsed.id || `${Date.now()}-0`,
-        title: parsed.title || "Untitled",
-        description:
-          parsed.description || parsed.content || "No description available",
-        image: parsed.image || parsed.urlToImage || "/news-collage.png",
-        source: parsed.source || parsed.source?.name || "Unknown Source",
-        category: parsed.category || "general",
-        date: parsed.date || parsed.publishedAt || new Date().toISOString(),
-        url: parsed.url || "#",
-        author: parsed.author || undefined,
-      };
-    }
-
-    return null;
-  } catch (error) {
-    // If decoding fails, try to find a bookmarked article by id in localStorage
-    try {
-      if (typeof window !== "undefined") {
-        const raw = localStorage.getItem("newsphere_bookmarks");
-        if (raw) {
-          const list = JSON.parse(raw);
-          const found = list.find((b: any) => b.id === id);
-          if (found) return found as Article;
-        }
-      }
-    } catch (e) {
-      /* ignore */
-    }
-
-    console.error("[v0] Error decoding article detail:", error);
-    return null;
-  }
+export async function fetchArticles(topic: string, page: number, signal: AbortSignal) {
+  const category = topic === "all" ? "general" : topic
+  const pageSize = 16
+  const result = await requestNews({
+    action: "top-headlines", category, pageSize: String(pageSize), page: String(page),
+  }, category, signal)
+  return { articles: result.articles, hasMore: result.count > 0 && pageSize * page < result.total }
 }
 
-export async function searchArticles(
-  query: string,
-  sortBy: "relevance" | "date" = "relevance",
-  filterSource: string = "all"
-): Promise<Article[]> {
+export async function searchArticles(query: string, sort: string, signal: AbortSignal) {
+  const result = await requestNews({
+    action: "everything", q: query, sortBy: sort === "date" ? "publishedAt" : "relevancy", pageSize: "20",
+  }, "general", signal)
+  return result.articles
+}
+
+// Keep shareable article URLs compatible with existing bookmarks, including non-ASCII headlines.
+export function articlePath(article: Article) {
+  const json = JSON.stringify(article)
+  const encoded = typeof window === "undefined"
+    ? Buffer.from(json).toString("base64")
+    : btoa(Array.from(new TextEncoder().encode(json), byte => String.fromCharCode(byte)).join(""))
+  return "/article/" + encodeURIComponent(encoded)
+}
+
+export function readArticle(id: string): Article | null {
   try {
-    const pageSize = 20;
-
-    const response = await fetch(
-      `/api/news?action=everything&q=${encodeURIComponent(
-        query
-      )}&sortBy=${sortBy}&pageSize=${pageSize}`
-    );
-
-    if (!response.ok) {
-      console.error(
-        "[v0] Backend error:",
-        response.status,
-        response.statusText
-      );
-      return [];
-    }
-
-    const data = await response.json();
-
-    if (data.error) {
-      console.error("[v0] NewsAPI error:", data.error);
-      return [];
-    }
-
-    let articles = data.articles.map((article: any, index: number) =>
-      transformArticle(article, index)
-    );
-
-    // Apply source filter if needed
-    if (filterSource === "news") {
-      articles = articles.filter((a) =>
-        a.source.toLowerCase().includes("news")
-      );
-    } else if (filterSource === "tech") {
-      articles = articles.filter((a) =>
-        a.source.toLowerCase().includes("tech")
-      );
-    }
-
-    return articles;
-  } catch (error) {
-    console.error("[v0] Error searching articles:", error);
-    return [];
+    const bytes = Uint8Array.from(atob(decodeURIComponent(id)), c => c.charCodeAt(0))
+    const item = JSON.parse(new TextDecoder().decode(bytes))
+    if (typeof item.title !== "string" || typeof item.url !== "string" || typeof item.source !== "string") return null
+    return item
+  } catch {
+    return getBookmarks().find(item => item.id === id) || null
   }
 }

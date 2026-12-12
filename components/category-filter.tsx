@@ -1,39 +1,47 @@
-'use client'
+"use client"
 
-interface CategoryFilterProps {
-  selectedCategory: string
-  onCategoryChange: (category: string) => void
-}
+import { useEffect, useState } from "react"
+import { LayoutGrid, Cpu, BriefcaseBusiness, Trophy, HeartPulse, FlaskConical, Clapperboard, CalendarDays } from "lucide-react"
 
 const categories = [
-  { id: 'all', label: 'All News' },
-  { id: 'technology', label: 'Technology' },
-  { id: 'business', label: 'Business' },
-  { id: 'health', label: 'Health' },
-  { id: 'science', label: 'Science' },
-  { id: 'entertainment', label: 'Entertainment' },
-  { id: 'sports', label: 'Sports' },
-]
+  ["all", "All News", LayoutGrid],
+  ["technology", "Technology", Cpu],
+  ["business", "Business", BriefcaseBusiness],
+  ["sports", "Sports", Trophy],
+  ["health", "Health", HeartPulse],
+  ["science", "Science", FlaskConical],
+  ["entertainment", "Entertainment", Clapperboard],
+] as const
 
-export default function CategoryFilter({
-  selectedCategory,
-  onCategoryChange,
-}: CategoryFilterProps) {
+export default function CategoryFilter({ selected, onChange }: {
+  selected: string
+  onChange: (category: string) => void
+}) {
+  const [date, setDate] = useState("")
+  useEffect(() => {
+    function update() {
+      setDate(new Date().toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric", year: "numeric"}))
+    }
+    update()
+    const timer = setInterval(update, 60000)
+    return () => clearInterval(timer)
+  }, [])
+
   return (
-    <div className="flex gap-2 overflow-x-auto pb-2 -mb-2">
-      {categories.map((category) => (
-        <button
-          key={category.id}
-          onClick={() => onCategoryChange(category.id)}
-          className={`px-4 py-2 rounded-full font-medium whitespace-nowrap transition-all ${
-            selectedCategory === category.id
-              ? 'bg-primary text-primary-foreground'
-              : 'bg-secondary text-foreground hover:bg-muted'
-          }`}
-        >
-          {category.label}
-        </button>
-      ))}
+    <div className="topics">
+      <div className="wrap topic-row">
+        <nav aria-label="News categories">
+          {categories.map(([id, label, Icon]) => (
+            <button key={id} aria-pressed={selected === id} onClick={e => {
+              e.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest" })
+              onChange(id)
+            }}>
+              <Icon size={17} />{label}
+            </button>
+          ))}
+        </nav>
+        <span className="today"><CalendarDays size={16} />{date}</span>
+      </div>
     </div>
   )
 }

@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import Header from '@/components/header'
 import { Mail, Lock, User, Eye, EyeOff } from 'lucide-react'
 
 export default function SignupPage() {
@@ -79,20 +78,16 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-
-      <main className="flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md">
-          {/* Card */}
-          <div className="bg-card rounded-lg border border-border p-8 md:p-12">
+    <main className="account">
+        <div className="account-panel enter">
+          <div className="account-form">
             {/* Header */}
             <div className="mb-8">
               <h1 className="text-2xl md:text-3xl font-bold text-foreground mb-2">
                 Join NewsSphere
               </h1>
               <p className="text-muted-foreground">
-                Create an account to save articles and personalize your experience
+                Try a demo profile on this device. Use a sample password.
               </p>
             </div>
 
@@ -157,6 +152,7 @@ export default function SignupPage() {
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3 top-3 text-muted-foreground hover:text-foreground transition-colors"
                   >
@@ -188,6 +184,7 @@ export default function SignupPage() {
                   />
                   <button
                     type="button"
+                    aria-label={showConfirmPassword ? "Hide confirmation" : "Show confirmation"}
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     className="absolute right-3 top-3 text-muted-foreground hover:text-foreground transition-colors"
                   >
@@ -203,7 +200,7 @@ export default function SignupPage() {
               {/* Error Message */}
               {error && (
                 <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-3">
-                  <p className="text-sm text-destructive">{error}</p>
+                  <p role="alert" className="text-sm text-destructive">{error}</p>
                 </div>
               )}
 
@@ -229,7 +226,6 @@ export default function SignupPage() {
             </p>
           </div>
         </div>
-      </main>
-    </div>
+    </main>
   )
 }
